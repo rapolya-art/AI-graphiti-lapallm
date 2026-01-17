@@ -21,6 +21,136 @@ from langsmith import traceable
 logger = logging.getLogger(__name__)
 
 
+<<<<<<< Updated upstream
+=======
+## ============================================================================
+# DSPy: Planning + Thinking
+# ============================================================================
+
+class PlanSignature(dspy.Signature):
+    """
+    Зроби декомпозицію завдання на 1–4 кроки.
+
+    🚫 TABULA RASA:
+    - Ти не маєш жодних знань, окрім переданого контексту.
+    - Плануй ТІЛЬКИ те, що можна знайти в памʼяті.
+
+    Правила:
+    - Якщо завдання просте — один крок.
+    - Кожен крок має мати короткий пошуковий запит (3–8 слів).
+    - Форматуй кроки списком, по одному на рядок.
+    """
+
+    task: str = dspy.InputField(desc="Запит користувача / завдання")
+    context: str = dspy.InputField(desc="Контекст з памʼяті (може бути порожнім)")
+
+    is_simple: bool = dspy.OutputField(desc="True якщо достатньо одного кроку")
+    reasoning: str = dspy.OutputField(desc="Чому саме такий план")
+    plan_steps: str = dspy.OutputField(desc="Кроки плану (список рядків)")
+    plan_queries: str = dspy.OutputField(desc="Пошукові запити (список рядків)")
+
+
+class ThinkSignature(dspy.Signature):
+    """
+    Згенеруй думку та дію для поточного кроку плану.
+
+    🚫 TABULA RASA:
+    - Використовуй ТІЛЬКИ інформацію з контексту.
+    - Якщо інформації недостатньо — обери пошук.
+    """
+
+    task: str = dspy.InputField(desc="Поточний крок плану")
+    context: str = dspy.InputField(desc="Наявний контекст")
+    history: str = dspy.InputField(desc="Попередні кроки")
+
+    thought: str = dspy.OutputField(desc="Коротка думка українською")
+    action: str = dspy.OutputField(desc="Лише 'search' або 'answer'")
+    search_query: str = dspy.OutputField(desc="Пошуковий запит (якщо action='search')")
+
+
+class _PlannerModule(dspy.Module):
+    def __init__(self):
+        super().__init__()
+        self.plan = dspy.ChainOfThought(PlanSignature)
+
+    def forward(self, task: str, context: str):
+        return self.plan(task=task, context=context)
+
+
+class _ThinkModule(dspy.Module):
+    def __init__(self):
+        super().__init__()
+        self.think = dspy.ChainOfThought(ThinkSignature)
+
+    def forward(self, task: str, context: str, history: str):
+        return self.think(task=task, context=context, history=history)
+
+
+_dspy_lm = None
+_planner_module = None
+_think_module = None
+
+
+def _get_dspy_lm():
+    """
+    Ініціалізує DSPy LM для української Lapa через OpenAI-compatible API.
+    Має відповідати підходу з classify.py.
+    """
+    global _dspy_lm
+    if _dspy_lm is None:
+        _dspy_lm = dspy.LM(
+            model=f"openai/{settings.model_name}",
+            api_key=getattr(settings, "api_key", None) or "EMPTY",
+            api_base=settings.lapa_url,
+            model_type="chat",
+        )
+        dspy.configure(lm=_dspy_lm, temperature=0.2)
+        logger.info(f"DSPy LM configured (Lapa): {settings.lapa_url} model={settings.model_name}")
+    return _dspy_lm
+
+
+def _get_dspy_modules():
+    global _planner_module, _think_module
+    _get_dspy_lm()
+    if _planner_module is None:
+        _planner_module = _PlannerModule()
+    if _think_module is None:
+        _think_module = _ThinkModule()
+    return _planner_module, _think_module
+
+
+def _parse_bulleted_lines(text: str) -> List[str]:
+    """
+    Парсить списки у форматі:
+    1) ...
+    1. ...
+    - ...
+    """
+    if not text:
+        return []
+    lines = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        line = re.sub(r"^\s*[\-\*]\s+", "", line)
+        line = re.sub(r"^\s*\d+[\.\)]\s+", "", line)
+        if line:
+            lines.append(line)
+    return lines
+
+
+def _align_plan_steps(steps: List[str], queries: List[str]) -> List[Dict[str, str]]:
+    if not steps:
+        return []
+    if not queries:
+        queries = steps.copy()
+    if len(queries) < len(steps):
+        queries = queries + steps[len(queries):]
+    return [{"step": step, "query": queries[i].strip()} for i, step in enumerate(steps)]
+
+
+>>>>>>> Stashed changes
 # ============================================================================
 # Structured Output Models
 # ============================================================================

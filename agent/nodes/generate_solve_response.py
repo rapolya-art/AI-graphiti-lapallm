@@ -75,6 +75,14 @@ def _build_prompt_with_context(message_text: str, context_text: str, reasoning_s
     No template examples: LLM повинен генерувати власні відповіді.
     """
     uids_list = ", ".join(available_uids)
+<<<<<<< Updated upstream
+=======
+    
+    ## Якщо є reasoning summary, додаємо примітку що це вже виконані кроки
+    reasoning_note = ""
+    if reasoning_summary and reasoning_summary != "Прямий пошук":
+        reasoning_note = f"\n**ПРИМІТКА:** Наведені нижче кроки ВЖЕ ВИКОНАНІ. Пошук завершено. Використовуй знайдену інформацію з джерел вище.\n"
+>>>>>>> Stashed changes
 
     return f"""Ти відповідаєш на запит користувача базуючись ВИКЛЮЧНО на наданій інформації.
 
